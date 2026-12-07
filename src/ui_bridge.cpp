@@ -20,8 +20,7 @@
 /* These must be included in a .cpp (C++ mode) AFTER Qt headers, never
  * inside a header under extern "C" — glib pulls in type_traits via
  * glib-typeof.h, which requires C++ linkage for its templates. */
-#include <cfile.h>
-#include <epan/plugin_if.h>
+#include "plugin_ws_compat.h"
 
 /* ------------------------------------------------------------------ */
 /* Internal helpers (C++ only)                                         */

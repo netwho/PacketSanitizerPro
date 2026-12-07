@@ -4,19 +4,20 @@
 # =============================================================================
 #
 # Supports:
-#   - Installing v.0.1.1
+#   - Installing v.0.1.2
 #   - Detecting an already-installed version
 #   - Upgrading and uninstalling
-#   - Auto-detecting Wireshark version (4.0.x, 4.2.x, 4.4.x, 4.6.x)
+#   - Auto-detecting Wireshark version (4.0.x, 4.2.x, 4.4.x, 4.6.x, 5.0.x)
 #
 # Plugin directory:
 #   ~/.local/lib/wireshark/plugins/<version>/epan/
 #
 # Binaries are in the version subdirectory next to this script:
-#   v.0.1.1/packetsanitizer-ws40.so   (built against Wireshark 4.0.17)
-#   v.0.1.1/packetsanitizer-ws42.so   (built against Wireshark 4.2.14)
-#   v.0.1.1/packetsanitizer-ws44.so   (built against Wireshark 4.4.14)
-#   v.0.1.1/packetsanitizer-ws46.so   (built against Wireshark 4.6.3)
+#   v.0.1.2/packetsanitizer-ws40.so   (built against Wireshark 4.0.17)
+#   v.0.1.2/packetsanitizer-ws42.so   (built against Wireshark 4.2.14)
+#   v.0.1.2/packetsanitizer-ws44.so   (built against Wireshark 4.4.14)
+#   v.0.1.2/packetsanitizer-ws46.so   (built against Wireshark 4.6.5)
+#   v.0.1.2/packetsanitizer-ws50.so   Wireshark 5.0.x (UI plugin, installed to plugins/5.0/ui)
 #
 # Usage:
 #   chmod +x install.sh && ./install.sh
@@ -40,7 +41,7 @@ printf "${BLUE}╔════════════════════�
 printf "${BLUE}║   PacketSanitizer Pro Installer for Linux        ║${NC}\n"
 printf "${BLUE}║   x86_64 (64-bit Intel/AMD)                      ║${NC}\n"
 printf "${BLUE}║   Supports Wireshark 4.0.x, 4.2.x, 4.4.x, 4.6.x  ║${NC}\n"
-printf "${BLUE}║   Available: v.0.1.1                             ║${NC}\n"
+printf "${BLUE}║   Available: v.0.1.2                             ║${NC}\n"
 printf "${BLUE}╚══════════════════════════════════════════════════╝${NC}\n"
 printf "\n"
 
@@ -61,13 +62,13 @@ printf "Checking prerequisites...\n\n"
 # --- Verify which plugin binaries are present ---
 printf "  Plugin binaries in this installer:\n"
 ALL_OK=1
-for ws in ws40 ws42 ws44 ws46; do
-    f="$SCRIPT_DIR/v.0.1.1/packetsanitizer-${ws}.so"
+for ws in ws40 ws42 ws44 ws46 ws50; do
+    f="$SCRIPT_DIR/v.0.1.2/packetsanitizer-${ws}.so"
     if [ -f "$f" ]; then
         sz=$(ls -lh "$f" | awk '{print $5}')
-        printf "    ${GREEN}[FOUND]${NC}   v.0.1.1/packetsanitizer-%s.so  (%s)\n" "$ws" "$sz"
+        printf "    ${GREEN}[FOUND]${NC}   v.0.1.2/packetsanitizer-%s.so  (%s)\n" "$ws" "$sz"
     else
-        printf "    ${RED}[MISSING]${NC} v.0.1.1/packetsanitizer-%s.so\n" "$ws"
+        printf "    ${RED}[MISSING]${NC} v.0.1.2/packetsanitizer-%s.so\n" "$ws"
         ALL_OK=0
     fi
 done
@@ -144,7 +145,7 @@ if [ -z "$WS_VERSION" ]; then
                 16) WS_VERSION="4.0.0"; label="4.0.x" ;;
                 17) WS_VERSION="4.2.0"; label="4.2.x" ;;
                 18) WS_VERSION="4.4.0"; label="4.4.x" ;;
-                19) WS_VERSION="4.6.0"; label="4.6.x" ;;
+                19) WS_VERSION="4.6.0"; label="4.6.x" ;; 20) WS_VERSION="5.0.0" ;;
             esac
             if [ -n "$WS_VERSION" ]; then
                 printf "    ${GREEN}[FOUND]${NC}   %s (soname .%s)  →  %s\n" "$lib" "$SONAME" "$label"
@@ -156,7 +157,7 @@ fi
 
 if [ -z "$WS_VERSION" ]; then
     printf "\n  ${YELLOW}[WARN] Could not detect Wireshark version automatically.${NC}\n"
-    printf "  Enter Wireshark major.minor version (e.g., 4.0, 4.2, 4.4, 4.6): "
+    printf "  Enter Wireshark major.minor version (e.g., 4.0, 4.2, 4.4, 4.6, 5.0): "
     read -r WS_VERSION_INPUT
     WS_VERSION="${WS_VERSION_INPUT}.0"
 fi
@@ -165,16 +166,17 @@ WS_MAJOR=$(printf "%s" "$WS_VERSION" | cut -d. -f1)
 WS_MINOR=$(printf "%s" "$WS_VERSION" | cut -d. -f2)
 
 # --- Select binary tag for Wireshark version ---
-case "$WS_MINOR" in
-    0) SELECTED_WS_TAG="ws40"; SELECTED_WS_LABEL="Wireshark 4.0.x (built against 4.0.17)" ;;
-    2) SELECTED_WS_TAG="ws42"; SELECTED_WS_LABEL="Wireshark 4.2.x (built against 4.2.14)" ;;
-    4) SELECTED_WS_TAG="ws44"; SELECTED_WS_LABEL="Wireshark 4.4.x (built against 4.4.14)" ;;
-    6) SELECTED_WS_TAG="ws46"; SELECTED_WS_LABEL="Wireshark 4.6.x (built against 4.6.3)"  ;;
+case "$WS_MAJOR.$WS_MINOR" in
+    4.0) SELECTED_WS_TAG="ws40"; SELECTED_WS_LABEL="Wireshark 4.0.x (built against 4.0.17)" ;;
+    4.2) SELECTED_WS_TAG="ws42"; SELECTED_WS_LABEL="Wireshark 4.2.x (built against 4.2.14)" ;;
+    4.4) SELECTED_WS_TAG="ws44"; SELECTED_WS_LABEL="Wireshark 4.4.x (built against 4.4.14)" ;;
+    4.6) SELECTED_WS_TAG="ws46"; SELECTED_WS_LABEL="Wireshark 4.6.x (built against 4.6.5)"  ;;
+    5.0) SELECTED_WS_TAG="ws50"; SELECTED_WS_LABEL="Wireshark 5.0.x (built against 5.0.0)"  ;;
     *)
         printf "\n${RED}Unsupported Wireshark version: %s.%s${NC}\n" "$WS_MAJOR" "$WS_MINOR"
-        printf "Supported: 4.0.x, 4.2.x, 4.4.x, 4.6.x\n\n"
+        printf "Supported: 4.0.x, 4.2.x, 4.4.x, 4.6.x, 5.0.x\n\n"
         printf "Force-install a binary anyway?\n"
-        printf "  1) 4.0.x  2) 4.2.x  3) 4.4.x  4) 4.6.x  q) Quit\n"
+        printf "  1) 4.0.x  2) 4.2.x  3) 4.4.x  4) 4.6.x  5) 5.0.x  q) Quit\n"
         printf "Choice [q]: "
         read -r MANUAL_CHOICE
         case "$MANUAL_CHOICE" in
@@ -182,16 +184,24 @@ case "$WS_MINOR" in
             2) SELECTED_WS_TAG="ws42"; SELECTED_WS_LABEL="Wireshark 4.2.x (FORCED)"; WS_MINOR=2 ;;
             3) SELECTED_WS_TAG="ws44"; SELECTED_WS_LABEL="Wireshark 4.4.x (FORCED)"; WS_MINOR=4 ;;
             4) SELECTED_WS_TAG="ws46"; SELECTED_WS_LABEL="Wireshark 4.6.x (FORCED)"; WS_MINOR=6 ;;
+            5) SELECTED_WS_TAG="ws50"; SELECTED_WS_LABEL="Wireshark 5.0.x (FORCED)" ;;
             *) printf "Installation cancelled.\n"; exit 1 ;;
         esac
         printf "${YELLOW}Warning: Installing binary for a non-matching version.${NC}\n"
         ;;
 esac
 
-PLUGIN_FILE="$SCRIPT_DIR/v.0.1.1/packetsanitizer-${SELECTED_WS_TAG}.so"
+PLUGIN_FILE="$SCRIPT_DIR/v.0.1.2/packetsanitizer-${SELECTED_WS_TAG}.so"
 if [ ! -f "$PLUGIN_FILE" ]; then
     printf "${RED}Error: Binary not found: %s${NC}\n" "$PLUGIN_FILE"
     exit 1
+fi
+
+# Wireshark 5.x loads menu plugins as UI plugins from <version>/ui; 4.x from <version>/epan.
+if [ "$SELECTED_WS_TAG" = "ws50" ]; then
+    PLUGIN_KIND="ui";   OTHER_KIND="epan"; WS_MAJOR=5; WS_MINOR=0
+else
+    PLUGIN_KIND="epan"; OTHER_KIND="ui";   WS_MAJOR=4; WS_MINOR=${SELECTED_WS_TAG#ws4}
 fi
 
 # --- Determine plugin directory ---
@@ -204,8 +214,8 @@ for dir in /usr/lib/x86_64-linux-gnu/wireshark/plugins/* \
     if [ -d "$dir" ]; then
         DIRNAME=$(basename "$dir")
         if printf "%s" "$DIRNAME" | grep -qE '^[0-9]+[-\.][0-9]+$'; then
-            DIR_MINOR=$(printf "%s" "$DIRNAME" | sed 's/[^0-9]/ /g' | awk '{print $2}')
-            if [ "$DIR_MINOR" = "$WS_MINOR" ]; then
+            DIR_MINOR=$(printf "%s" "$DIRNAME" | sed 's/[^0-9]/ /g' | awk '{print $1"."$2}')
+            if [ "$DIR_MINOR" = "$WS_MAJOR.$WS_MINOR" ]; then
                 printf "    ${GREEN}[MATCH]${NC}   %s\n" "$dir"
                 PLUGIN_PATH_ID="$DIRNAME"
                 break
@@ -221,7 +231,7 @@ if [ -z "$PLUGIN_PATH_ID" ]; then
     printf "    ${YELLOW}If the plugin does not load: Help > About Wireshark > Folders > Personal Plugins${NC}\n"
 fi
 
-INSTALL_DIR="$HOME/.local/lib/wireshark/plugins/$PLUGIN_PATH_ID/epan"
+INSTALL_DIR="$HOME/.local/lib/wireshark/plugins/$PLUGIN_PATH_ID/$PLUGIN_KIND"
 
 # --- Detect currently installed version ---
 printf "\n  Checking for existing PacketSanitizer Pro installation:\n"
@@ -256,7 +266,7 @@ printf "\n%s\n" "$SEP"
 printf "  Prerequisites Summary\n"
 printf "%s\n" "$SEP"
 printf "  Wireshark       : %s.%s  (plugin API dir: %s)\n" "$WS_MAJOR" "$WS_MINOR" "$PLUGIN_PATH_ID"
-printf "  Binary          : v.0.1.1/packetsanitizer-%s.so  (%s)\n" "$SELECTED_WS_TAG" "$SELECTED_WS_LABEL"
+printf "  Binary          : v.0.1.2/packetsanitizer-%s.so  (%s)\n" "$SELECTED_WS_TAG" "$SELECTED_WS_LABEL"
 printf "  Install dir     : %s\n" "$INSTALL_DIR"
 printf "  Installed now   : "
 if [ -n "$INSTALLED_VERSION" ]; then
@@ -336,6 +346,14 @@ mkdir -p "$INSTALL_DIR"
 cp "$PLUGIN_FILE" "$INSTALL_DIR/$PLUGIN_NAME"
 chmod 644 "$INSTALL_DIR/$PLUGIN_NAME"
 
+STRAY="$HOME/.local/lib/wireshark/plugins/$PLUGIN_PATH_ID/$OTHER_KIND/$PLUGIN_NAME"
+if [ -f "$STRAY" ]; then
+    printf "\n${YELLOW}Found a copy in the wrong folder for Wireshark %s.%s:${NC}\n  %s\n" "$WS_MAJOR" "$WS_MINOR" "$STRAY"
+    printf "Remove it? [Y/n]: "
+    read -r RM_STRAY
+    if [ "$RM_STRAY" != "n" ] && [ "$RM_STRAY" != "N" ]; then rm -f "$STRAY" && printf "  ${GREEN}✓${NC} Removed\n"; fi
+fi
+
 # --- Verify ---
 if [ -f "$INSTALL_DIR/$PLUGIN_NAME" ]; then
     INSTALLED_SIZE=$(ls -lh "$INSTALL_DIR/$PLUGIN_NAME" | awk '{print $5}')
@@ -344,7 +362,7 @@ if [ -f "$INSTALL_DIR/$PLUGIN_NAME" ]; then
     printf "${GREEN}║      Installation successful!                    ║${NC}\n"
     printf "${GREEN}╚══════════════════════════════════════════════════╝${NC}\n"
     printf "\n"
-    printf "  Installed:  PacketSanitizer Pro ${CYAN}v.0.1.1${NC} (%s)\n" "$SELECTED_WS_LABEL"
+    printf "  Installed:  PacketSanitizer Pro ${CYAN}v.0.1.2${NC} (%s)\n" "$SELECTED_WS_LABEL"
     printf "  Size:       %s\n" "$INSTALLED_SIZE"
     printf "  Location:   ${BLUE}%s/%s${NC}\n" "$INSTALL_DIR" "$PLUGIN_NAME"
     printf "\n"

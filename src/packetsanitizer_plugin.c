@@ -14,15 +14,14 @@
 #include "ui_bridge.h"
 
 #include <epan/proto.h>
-#include <epan/plugin_if.h>
+#include "plugin_ws_compat.h"
 #include <wsutil/wslog.h>
-#include <cfile.h>
 
 #define WS_LOG_DOMAIN "packetsanitizer"
 
 /* Embedded version string — detectable via strings(1) and by installers */
 static const char packetsanitizer_version_string[] =
-    "PacketSanitizer Pro v.0.1.1";
+    "PacketSanitizer Pro v.0.1.2";
 
 /* Protocol handle */
 static int proto_packetsanitizer = -1;
@@ -110,3 +109,13 @@ void proto_reg_handoff_packetsanitizer(void)
 {
     /* Nothing to hand off — we are not a packet dissector. */
 }
+
+#if PLUGIN_WS_AT_LEAST(5, 0)
+/* Wireshark 5.x UI plugin entry point (found by make-plugin-reg.py, type plugin_ui).
+ * In 5.0 the menu / plugin_if API lives in libuiqt_plugin and only UI-type
+ * plugins get it; they are registered after epan_init(). */
+void uiqt_register_packetsanitizer(void)
+{
+    proto_register_packetsanitizer();
+}
+#endif

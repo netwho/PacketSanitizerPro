@@ -5,13 +5,13 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.1.1-blue.svg" alt="Version 0.1.1"/>
+  <img src="https://img.shields.io/badge/version-0.1.2-blue.svg" alt="Version 0.1.2"/>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg" alt="Platform: macOS | Linux | Windows"/>
   <img src="https://img.shields.io/badge/license-GPL%20v2-green.svg" alt="License: GPL v2"/>
-  <img src="https://img.shields.io/badge/wireshark-4.6.x-orange.svg" alt="Wireshark 4.6.x"/>
+  <img src="https://img.shields.io/badge/wireshark-4.6.x%20%7C%205.0.x-orange.svg" alt="Wireshark 4.6.x | 5.0.x"/>
 </p>
 
-A native Wireshark epan plugin for sanitizing PCAP/PCAPNG files for safe sharing outside organizations.
+A native Wireshark plugin (epan plugin on 4.x, UI plugin on 5.x) for sanitizing PCAP/PCAPNG files for safe sharing outside organizations.
 
 ## Screenshots
 
@@ -84,20 +84,24 @@ The installers will:
 
 Copy the plugin binary to your Wireshark personal plugins directory:
 
+Wireshark 4.x loads it from `<version>/epan`. Wireshark 5.x loads it as a UI plugin from `<version>/ui`; use the `-ws50` binary there and rename it to `packetsanitizer.so` / `.dll`.
+
 **macOS/Linux:**
 ```bash
-# Adjust version path to match your Wireshark (e.g. 4-6 or 4.6)
-PLUGIN_DIR="$HOME/.local/lib/wireshark/plugins/4-6/epan"
+# Adjust version path to match your Wireshark (macOS: 4-6 / 5-0, Linux: 4.6 / 5.0)
+PLUGIN_DIR="$HOME/.local/lib/wireshark/plugins/4-6/epan"     # Wireshark 5.0: .../5-0/ui
 mkdir -p "$PLUGIN_DIR"
-cp packetsanitizer.so "$PLUGIN_DIR/"
+cp packetsanitizer.so "$PLUGIN_DIR/"                          # Wireshark 5.0: packetsanitizer-ws50.so
 ```
 
 **Windows:**
 ```powershell
-$dir = "$env:APPDATA\Wireshark\plugins\4.6\epan"
+$dir = "$env:APPDATA\Wireshark\plugins\4.6\epan"            # Wireshark 5.0: ...\5.0\ui
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
-Copy-Item packetsanitizer.dll "$dir\"
+Copy-Item packetsanitizer.dll "$dir\"                         # Wireshark 5.0: packetsanitizer-ws50.dll
 ```
+
+On Wireshark 5.x, remove any old copy from `<version>/epan`. The installers offer to do this.
 
 Restart Wireshark after installing.
 
@@ -140,7 +144,7 @@ Restart Wireshark after installing.
 
 ## How It Works
 
-PacketSanitizer is a native Wireshark **epan plugin** — it links directly against `libwireshark` and `libwiretap`, with a Qt dialog for the UI.
+PacketSanitizer is a native Wireshark plugin. It is an **epan plugin** on Wireshark 4.x and a **UI plugin** on 5.x, where the menu API lives in `libuiqt_plugin`. It links directly against `libwireshark` and `libwiretap`, with a Qt dialog for the UI.
 
 **Processing loop:**
 1. Opens the capture with the wtap read API
@@ -157,10 +161,10 @@ PacketSanitizer is a native Wireshark **epan plugin** — it links directly agai
 
 PacketSanitizer is built as part of the Wireshark build tree.
 
-1. Copy the `src/` directory to `<wireshark-src>/plugins/epan/packetsanitizer/`
+1. Copy the `src/` directory to `<wireshark-src>/plugins/epan/packetsanitizer/` (Wireshark 5.x: `plugins/ui/packetsanitizer/`)
 2. Add the plugin to `CMakeListsCustom.txt`:
    ```cmake
-   set(CUSTOM_PLUGIN_SRC_DIR plugins/epan/packetsanitizer)
+   set(CUSTOM_PLUGIN_SRC_DIR plugins/epan/packetsanitizer)   # 5.x: plugins/ui/packetsanitizer
    ```
 3. Build Wireshark normally:
    ```bash
@@ -168,7 +172,7 @@ PacketSanitizer is built as part of the Wireshark build tree.
    make packetsanitizer
    ```
 
-The plugin links against: `epan`, `wiretap`, `Qt6::Core`, `Qt6::Widgets`, `Qt6::Gui`.
+The plugin links against `epan`, `wiretap`, `Qt6::Core`, `Qt6::Widgets` and `Qt6::Gui`, plus `uiqt_plugin` on 5.x. `CMakeLists.txt` picks the plugin type from the Wireshark version, and `plugin_ws_compat.h` covers the API differences between 4.0 and 5.x.
 
 ### macOS Universal Binary
 
@@ -184,7 +188,7 @@ arch -x86_64 make packetsanitizer
 # Merge
 lipo -create build-arm64/plugins/epan/packetsanitizer/packetsanitizer.so \
              build-x86_64/plugins/epan/packetsanitizer/packetsanitizer.so \
-             -output installer/macos-universal/v.0.1.1/packetsanitizer.so
+             -output installer/macos-universal/v.0.1.2/packetsanitizer.so
 ```
 
 ## File Structure
@@ -199,8 +203,9 @@ PacketSanitizerPro/
 │   ├── before_sanitizing.png       # Wireshark capture before sanitizing
 │   └── after_sanitizing.png        # Wireshark capture after sanitizing
 ├── src/
-│   ├── CMakeLists.txt              # Build file (v.0.1.1); drop into WS plugin tree
-│   ├── packetsanitizer_plugin.c/h  # proto_register, Tools menu entry
+│   ├── CMakeLists.txt              # Build file (v.0.1.2); drop into WS plugin tree
+│   ├── packetsanitizer_plugin.c/h  # proto_register / uiqt_register (5.x), Tools menu entry
+│   ├── plugin_ws_compat.h          # Wireshark 4.0 … 5.x compatibility shims
 │   ├── sanitizer_engine.c/h        # wtap read/write loop, payload & address sanitization
 │   ├── ui_bridge.cpp/h             # C-callable Qt bridge
 │   ├── ui_main_window.cpp/h        # Qt QDialog: mode select, progress, result pages
@@ -209,24 +214,39 @@ PacketSanitizerPro/
 └── installer/
     ├── macos-universal/
     │   ├── install.sh              # macOS installer (Intel + Apple Silicon)
-    │   └── v.0.1.1/
-    │       └── packetsanitizer.so
+    │   └── v.0.1.2/
+    │       ├── packetsanitizer.so          # Wireshark 4.6
+    │       └── packetsanitizer-ws50.so     # Wireshark 5.0
     ├── linux-x86_64/
     │   ├── install.sh              # Linux installer
-    │   └── v.0.1.1/
-    │       └── packetsanitizer.so
+    │   └── v.0.1.2/
+    │       └── packetsanitizer-wsNN.so     # ws40, ws42, ws44, ws46, ws50
     └── windows-x86_64/
         ├── install.bat             # Windows installer launcher
         ├── install.ps1             # Windows installer (PowerShell)
-        └── v.0.1.1/
-            └── packetsanitizer.dll
+        └── v.0.1.2/
+            ├── packetsanitizer.dll         # Wireshark 4.6
+            └── packetsanitizer-ws50.dll    # Wireshark 5.0
 ```
 
 ## Requirements
 
-- Wireshark 4.6.x
+- Wireshark 4.6.x or 5.0.x (Linux: also 4.0.x, 4.2.x, 4.4.x)
 - Qt 6.x runtime (bundled with the official Wireshark installer on macOS and Windows; install separately on Linux: `sudo apt install libqt6widgets6`)
 - VC++ 2022 Redistributable on Windows
+
+## Changelog
+
+### v.0.1.2 — 2026-12-07
+- Wireshark 5.0 support. On 5.x the plugin builds and installs as a UI plugin (`plugins/<ver>/ui`), as Wireshark 5.0 requires for menu plugins. 4.x builds are unchanged.
+- Builds against Wireshark 4.0 through 5.0 from one source, with the new `wtap_open_offline()` and plugin folder APIs and `WS_FILE_UNCOMPRESSED`.
+- The installers pick the Wireshark 5.0 binary and folder, and offer to remove a copy left in the wrong folder (`epan` on 5.x).
+- macOS binaries now require macOS 14.4 or later, like Wireshark 4.6 / 5.0 itself. Earlier builds were stamped with the SDK version (macOS 26) and would not load on macOS 14 or 15.
+- Windows: fixed an MSVC build error (C2894) with newer glib by including `glib.h` outside `extern "C"`.
+- The Linux installer now chooses the binary by major and minor version. Before, Wireshark 5.0 would have been given the 4.0 build.
+
+### v.0.1.1
+- Initial native C release.
 
 ## Security Notes
 

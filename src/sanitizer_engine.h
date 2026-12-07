@@ -14,11 +14,13 @@
 #ifndef SANITIZER_ENGINE_H
 #define SANITIZER_ENGINE_H
 
+/* Include glib before extern "C": on Windows glib's gwin32.h declares C++
+ * templates, which MSVC rejects inside a C-linkage block (C2894). */
+#include <glib.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-#include <glib.h>
 
 typedef enum {
     SANITIZE_ALL_PAYLOAD            = 0,   /* Zero all TCP/UDP payloads */

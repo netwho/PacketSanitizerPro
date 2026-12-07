@@ -10,17 +10,31 @@
 include(WiresharkPlugin)
 
 # Plugin name and version info (major minor micro extra)
-set_module_info(packetsanitizer 0 1 1 0)
+set_module_info(packetsanitizer 0 1 2 0)
+
+# Wireshark 5.0 moved the menu / plugin_if API into libuiqt_plugin and added a
+# dedicated UI plugin type (installed to plugins/<ver>/ui instead of .../epan).
+if(PROJECT_MAJOR_VERSION GREATER_EQUAL 5)
+    set(WS_PLUGIN_REGTYPE plugin_ui)
+    set(WS_PLUGIN_TYPE    ui)
+    set(WS_PLUGIN_EXTRA_LIBS uiqt_plugin)
+else()
+    set(WS_PLUGIN_REGTYPE plugin)
+    set(WS_PLUGIN_TYPE    epan)
+    set(WS_PLUGIN_EXTRA_LIBS "")
+endif()
 
 # Enable Qt MOC and resource compilation
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
 # Qt version selection (inherits from Wireshark build)
-if(USE_qt6)
-    set(qtver "6")
-else()
+# Wireshark 5.0 dropped Qt 5 (and the USE_qt6 option). Use Qt 5 only when an
+# older Wireshark tree was explicitly configured with USE_qt6=OFF.
+if(DEFINED USE_qt6 AND NOT USE_qt6)
     set(qtver "5")
+else()
+    set(qtver "6")
 endif()
 
 find_package(Qt${qtver} REQUIRED COMPONENTS Core Widgets Gui)
@@ -98,18 +112,19 @@ set_source_files_properties(
 )
 
 register_plugin_files(plugin.c
-    plugin
+    ${WS_PLUGIN_REGTYPE}
     ${DISSECTOR_SRC}
 )
 
-add_wireshark_plugin_library(${PLUGIN_NAME} epan)
+add_wireshark_plugin_library(${PLUGIN_NAME} ${WS_PLUGIN_TYPE})
 
 target_link_libraries(${PLUGIN_NAME}
     epan
     wiretap
+    ${WS_PLUGIN_EXTRA_LIBS}
     Qt${qtver}::Core
     Qt${qtver}::Widgets
     Qt${qtver}::Gui
 )
 
-install_plugin(${PLUGIN_NAME} epan)
+install_plugin(${PLUGIN_NAME} ${WS_PLUGIN_TYPE})

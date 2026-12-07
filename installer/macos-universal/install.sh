@@ -4,15 +4,16 @@
 # =============================================================================
 #
 # Supports:
-#   - Installing v.0.1.1 (latest)
+#   - Installing v.0.1.2 (latest) for Wireshark 4.6.x or 5.0.x
 #   - Detecting an already-installed version
 #   - Upgrading and uninstalling
 #
 # The universal binary works on both Intel (x86_64) and Apple Silicon (arm64).
 #
 # Plugin directory:
-#   Personal:  ~/.local/lib/wireshark/plugins/<version>/epan/
-#   App bundle: /Applications/Wireshark.app/Contents/PlugIns/wireshark/<version>/epan/
+#   Personal:  ~/.local/lib/wireshark/plugins/<version>/<type>/
+#   App bundle: /Applications/Wireshark.app/Contents/PlugIns/wireshark/<version>/<type>/
+#   <type> is "epan" on Wireshark 4.x and "ui" on Wireshark 5.x (UI plugin).
 #
 # Usage:
 #   chmod +x install.sh && ./install.sh
@@ -34,7 +35,7 @@ printf "\n"
 printf "${BLUE}╔══════════════════════════════════════════════════╗${NC}\n"
 printf "${BLUE}║   PacketSanitizer Installer for macOS            ║${NC}\n"
 printf "${BLUE}║   Universal Binary (Intel + Apple Silicon)       ║${NC}\n"
-printf "${BLUE}║   Available: v.0.1.1 (latest)                    ║${NC}\n"
+printf "${BLUE}║   Available: v.0.1.2 (WS 4.6 / 5.0)              ║${NC}\n"
 printf "${BLUE}╚══════════════════════════════════════════════════╝${NC}\n"
 printf "\n"
 
@@ -72,6 +73,13 @@ fi
 WS_MAJOR=$(printf "%s" "$WS_VERSION" | cut -d. -f1)
 WS_MINOR=$(printf "%s" "$WS_VERSION" | cut -d. -f2)
 printf "${GREEN}✓${NC} Wireshark version: ${CYAN}%s${NC}\n" "$WS_VERSION"
+
+# Wireshark 5.x loads menu plugins as UI plugins from <version>/ui; 4.x from <version>/epan.
+if [ "$WS_MAJOR" -ge 5 ] 2>/dev/null; then
+    PLUGIN_KIND="ui";   OTHER_KIND="epan"; BIN_NAME="packetsanitizer-ws50.so"
+else
+    PLUGIN_KIND="epan"; OTHER_KIND="ui";   BIN_NAME="packetsanitizer.so"
+fi
 
 # --- Determine plugin directory ---
 PLUGIN_PATH_ID=""
@@ -129,20 +137,23 @@ if [ -z "$PLUGIN_PATH_ID" ]; then
     printf "  If the plugin does not load, check Help > About Wireshark > Folders > Personal Plugins\n"
 fi
 
-PERSONAL_PLUGIN_DIR="$HOME/.local/lib/wireshark/plugins/$PLUGIN_PATH_ID/epan"
+PERSONAL_PLUGIN_DIR="$HOME/.local/lib/wireshark/plugins/$PLUGIN_PATH_ID/$PLUGIN_KIND"
 SYSTEM_PLUGIN_DIR=""
-[ -n "$WIRESHARK_APP" ] && SYSTEM_PLUGIN_DIR="$WIRESHARK_APP/Contents/PlugIns/wireshark/$PLUGIN_PATH_ID/epan"
+[ -n "$WIRESHARK_APP" ] && SYSTEM_PLUGIN_DIR="$WIRESHARK_APP/Contents/PlugIns/wireshark/$PLUGIN_PATH_ID/$PLUGIN_KIND"
 
 # --- Detect currently installed version ---
 INSTALLED_VERSION=""
 INSTALLED_PATH=""
 EXTRA_PERSONAL_DIRS=""
+STRAY_COPIES=""   # copies in the wrong type folder for this Wireshark (never loaded correctly)
 for base in \
     "$HOME/.local/lib/wireshark/plugins" \
     "$HOME/Library/Application Support/Wireshark/plugins" \
     "$HOME/Library/Wireshark/plugins"; do
     [ -d "$base" ] || continue
-    EXTRA_PERSONAL_DIRS="$EXTRA_PERSONAL_DIRS $base/$PLUGIN_PATH_ID/epan"
+    EXTRA_PERSONAL_DIRS="$EXTRA_PERSONAL_DIRS $base/$PLUGIN_PATH_ID/$PLUGIN_KIND"
+    [ -f "$base/$PLUGIN_PATH_ID/$OTHER_KIND/$PLUGIN_NAME" ] && \
+        STRAY_COPIES="$STRAY_COPIES $base/$PLUGIN_PATH_ID/$OTHER_KIND/$PLUGIN_NAME"
 done
 
 for dir in "$PERSONAL_PLUGIN_DIR" $EXTRA_PERSONAL_DIRS "$SYSTEM_PLUGIN_DIR"; do
@@ -197,8 +208,8 @@ case "$ACTION" in
 esac
 
 # --- Locate binary ---
-SELECTED_VERSION="0.1.1"
-PLUGIN_FILE="$SCRIPT_DIR/v.${SELECTED_VERSION}/$PLUGIN_NAME"
+SELECTED_VERSION="0.1.2"
+PLUGIN_FILE="$SCRIPT_DIR/v.${SELECTED_VERSION}/$BIN_NAME"
 
 if [ ! -f "$PLUGIN_FILE" ]; then
     printf "${RED}Error: Binary not found: %s${NC}\n" "$PLUGIN_FILE"
@@ -211,8 +222,8 @@ printf "  Architecture: "
 file "$PLUGIN_FILE" | grep -o "universal binary.*" || file "$PLUGIN_FILE" | grep -o "Mach-O.*"
 
 # --- Version compatibility check ---
-if [ "$WS_MAJOR" != "4" ] || [ "$WS_MINOR" != "6" ]; then
-    printf "\n${YELLOW}Warning: This binary was built against Wireshark 4.6.x.${NC}\n"
+if [ "$WS_MAJOR.$WS_MINOR" != "4.6" ] && [ "$WS_MAJOR.$WS_MINOR" != "5.0" ]; then
+    printf "\n${YELLOW}Warning: The binaries are built against Wireshark 4.6.x and 5.0.x.${NC}\n"
     printf "  Your version: ${YELLOW}%s${NC}  — plugin may not load.\n" "$WS_VERSION"
     printf "  Install anyway? [y/N]: "
     read -r FORCE
@@ -257,6 +268,16 @@ else
     cp "$PLUGIN_FILE" "$INSTALL_DIR/$PLUGIN_NAME"
     chmod 644 "$INSTALL_DIR/$PLUGIN_NAME"
 fi
+
+# --- Remove copies in the wrong type folder (e.g. an epan copy left over after upgrading to WS 5) ---
+for stray in $STRAY_COPIES; do
+    printf "\n${YELLOW}Found a copy in the wrong folder for Wireshark %s:${NC}\n  %s\n" "$WS_MAJOR.$WS_MINOR" "$stray"
+    printf "Remove it? [Y/n]: "
+    read -r RM_STRAY
+    if [ "$RM_STRAY" != "n" ] && [ "$RM_STRAY" != "N" ]; then
+        rm -f "$stray" && printf "  ${GREEN}✓${NC} Removed\n"
+    fi
+done
 
 # --- Verify ---
 if [ -f "$INSTALL_DIR/$PLUGIN_NAME" ]; then

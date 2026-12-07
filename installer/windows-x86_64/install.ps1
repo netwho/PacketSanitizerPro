@@ -3,13 +3,14 @@
 # =============================================================================
 #
 # Supports:
-#   - Installing v.0.1.1 (latest)
+#   - Installing v.0.1.2 (latest) for Wireshark 4.6.x or 5.0.x
 #   - Detecting an already-installed version
 #   - Upgrading and uninstalling
 #
 # Plugin directory:
-#   Personal:  %APPDATA%\Wireshark\plugins\<version>\epan\
-#   System:    C:\Program Files\Wireshark\plugins\<version>\epan\
+#   Personal:  %APPDATA%\Wireshark\plugins\<version>\<type>\
+#   System:    C:\Program Files\Wireshark\plugins\<version>\<type>\
+#   <type> is "epan" on Wireshark 4.x and "ui" on Wireshark 5.x (UI plugin).
 #
 # Usage:
 #   Right-click -> "Run with PowerShell"
@@ -25,7 +26,7 @@ Write-Host ""
 Write-Host "===========================================================" -ForegroundColor Cyan
 Write-Host "      PacketSanitizer Installer for Windows                " -ForegroundColor Cyan
 Write-Host "      x86_64 (64-bit Intel/AMD)                            " -ForegroundColor Cyan
-Write-Host "      Available: v.0.1.1 (latest)                          " -ForegroundColor Cyan
+Write-Host "      Available: v.0.1.2 (WS 4.6/5.0)                      " -ForegroundColor Cyan
 Write-Host "===========================================================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -86,14 +87,21 @@ if ($vcFound) {
 # --- Verify plugin binary in this installer ---
 Write-Host ""
 Write-Host "  Plugin binary in this installer:"
-$pluginBinaryPath = Join-Path $ScriptDir "v.0.1.1\$PluginName"
-if (Test-Path $pluginBinaryPath) {
-    $sz = [math]::Round((Get-Item $pluginBinaryPath).Length / 1KB)
-    Write-Host "    v.0.1.1\$PluginName : " -NoNewline; Write-Host "[FOUND]  ($sz KB)" -ForegroundColor Green
-} else {
-    Write-Host "    v.0.1.1\$PluginName : " -NoNewline; Write-Host "[MISSING]" -ForegroundColor Red
+$binFolder = Join-Path $ScriptDir "v.0.1.2"
+$anyBinary = $false
+foreach ($b in @($PluginName, "packetsanitizer-ws50.dll")) {
+    $f = Join-Path $binFolder $b
+    if (Test-Path $f) {
+        $sz = [math]::Round((Get-Item $f).Length / 1KB)
+        Write-Host "    v.0.1.2\$b : " -NoNewline; Write-Host "[FOUND]  ($sz KB)" -ForegroundColor Green
+        $anyBinary = $true
+    } else {
+        Write-Host "    v.0.1.2\$b : " -NoNewline; Write-Host "[MISSING]" -ForegroundColor Yellow
+    }
+}
+if (-not $anyBinary) {
     Write-Host ""
-    Write-Host "  Error: Plugin binary is missing from this installer package." -ForegroundColor Red
+    Write-Host "  Error: Plugin binaries are missing from this installer package." -ForegroundColor Red
     Read-Host "  Press Enter to exit"; exit 1
 }
 
@@ -153,6 +161,20 @@ $WsMajor      = $WsVersion.Split('.')[0]
 $WsMinor      = $WsVersion.Split('.')[1]
 $PluginPathId = "$WsMajor.$WsMinor"
 
+# Wireshark 5.x loads menu plugins as UI plugins from <version>\ui; 4.x from <version>\epan.
+if ([int]$WsMajor -ge 5) { $PluginKind = "ui";   $OtherKind = "epan"; $BinName = "packetsanitizer-ws50.dll" }
+else                     { $PluginKind = "epan"; $OtherKind = "ui";   $BinName = $PluginName }
+if ("$WsMajor.$WsMinor" -ne "4.6" -and "$WsMajor.$WsMinor" -ne "5.0") {
+    Write-Host ""
+    Write-Host "  [WARN] The binaries are built against Wireshark 4.6.x and 5.0.x." -ForegroundColor Yellow
+    Write-Host "         Your version: $WsVersion -- the plugin may fail to load." -ForegroundColor Yellow
+    $force = Read-Host "  Install anyway? [y/N]"
+    if ($force -ne "y" -and $force -ne "Y") {
+        Write-Host "Installation cancelled."
+        Read-Host "Press Enter to exit"; exit 1
+    }
+}
+
 # --- Determine plugin directory ---
 Write-Host ""
 Write-Host "  Searching for plugin directory (version folder name):"
@@ -192,8 +214,8 @@ if ($foundPathId) {
     Write-Host "       If the plugin does not load, check: Help > About Wireshark > Folders > Personal Plugins" -ForegroundColor Yellow
 }
 
-$PersonalPluginDir = "$env:APPDATA\Wireshark\plugins\$PluginPathId\epan"
-$SystemPluginDir   = if ($WiresharkPath) { "$WiresharkPath\plugins\$PluginPathId\epan" } else { $null }
+$PersonalPluginDir = "$env:APPDATA\Wireshark\plugins\$PluginPathId\$PluginKind"
+$SystemPluginDir   = if ($WiresharkPath) { "$WiresharkPath\plugins\$PluginPathId\$PluginKind" } else { $null }
 
 # --- Detect currently installed version ---
 Write-Host ""
@@ -203,7 +225,7 @@ $InstalledPath    = $null
 
 $allCheckDirs = @(
     $PersonalPluginDir,
-    "$env:LOCALAPPDATA\Wireshark\plugins\$PluginPathId\epan",
+    "$env:LOCALAPPDATA\Wireshark\plugins\$PluginPathId\$PluginKind",
     $SystemPluginDir
 ) | Where-Object { $_ }
 
@@ -244,7 +266,7 @@ if ($vcFound) { Write-Host "OK ($vcVersion)" -ForegroundColor Green } else { Wri
 Write-Host "  Wireshark       : " -NoNewline
 if ($WiresharkPath) { Write-Host "Found at $WiresharkPath" -ForegroundColor Green } else { Write-Host "Not found in standard locations" -ForegroundColor Yellow }
 Write-Host "  Wireshark ver   : " -NoNewline; Write-Host "$WsVersion  (plugin API: $PluginPathId)" -ForegroundColor Cyan
-Write-Host "  Plugin binary   : OK (v.0.1.1)"
+Write-Host "  Plugin binary   : v.0.1.2\$BinName"
 Write-Host "  Installed now   : " -NoNewline
 if ($InstalledVersion) { Write-Host "v.$InstalledVersion  at $InstalledPath" -ForegroundColor Cyan } else { Write-Host "None" -ForegroundColor DarkGray }
 Write-Host "-----------------------------------------------------------" -ForegroundColor DarkGray
@@ -285,7 +307,7 @@ switch ($action.ToLower()) {
 }
 
 # --- Locate binary ---
-$PluginFile = Join-Path $ScriptDir "v.0.1.1\$PluginName"
+$PluginFile = Join-Path $ScriptDir "v.0.1.2\$BinName"
 if (-not (Test-Path $PluginFile)) {
     Write-Host "Error: Binary not found: $PluginFile" -ForegroundColor Red
     Read-Host "Press Enter to exit"; exit 1
@@ -294,7 +316,7 @@ if (-not (Test-Path $PluginFile)) {
 $fileInfo = Get-Item $PluginFile
 Write-Host ""
 Write-Host "[OK] " -ForegroundColor Green -NoNewline
-Write-Host "Selected: PacketSanitizer v.0.1.1 ($([math]::Round($fileInfo.Length / 1KB)) KB)"
+Write-Host "Selected: PacketSanitizer v.0.1.2 $BinName ($([math]::Round($fileInfo.Length / 1KB)) KB)"
 
 # --- Choose install location ---
 Write-Host ""
@@ -325,6 +347,18 @@ Copy-Item $PluginFile "$InstallDir\$PluginName" -Force
 # Unblock if downloaded from internet
 try { Unblock-File "$InstallDir\$PluginName" -ErrorAction SilentlyContinue } catch {}
 
+# --- Remove a copy in the wrong type folder (e.g. epan left over after upgrading to WS 5) ---
+foreach ($base in @("$env:APPDATA\Wireshark\plugins", "$env:LOCALAPPDATA\Wireshark\plugins")) {
+    $stray = "$base\$PluginPathId\$OtherKind\$PluginName"
+    if (Test-Path $stray) {
+        Write-Host ""
+        Write-Host "Found a copy in the wrong folder for Wireshark $($WsMajor).$($WsMinor):" -ForegroundColor Yellow
+        Write-Host "  $stray"
+        $rm = Read-Host "Remove it? [Y/n]"
+        if ($rm -ne "n" -and $rm -ne "N") { Remove-Item $stray -Force; Write-Host "  [OK] Removed" -ForegroundColor Green }
+    }
+}
+
 # --- Verify ---
 if (Test-Path "$InstallDir\$PluginName") {
     Write-Host ""
@@ -332,7 +366,7 @@ if (Test-Path "$InstallDir\$PluginName") {
     Write-Host "      Installation successful!" -ForegroundColor Green
     Write-Host "===========================================================" -ForegroundColor Green
     Write-Host ""
-    Write-Host "  Installed:  PacketSanitizer v.0.1.1" -ForegroundColor Cyan
+    Write-Host "  Installed:  PacketSanitizer v.0.1.2" -ForegroundColor Cyan
     Write-Host "  Location:   $InstallDir\$PluginName"
     Write-Host ""
     Write-Host "  Next steps:"

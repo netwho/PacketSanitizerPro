@@ -21,6 +21,7 @@
 /* Pull in VERSION_MINOR so we can detect wtap API generation at compile time.
  * config.h is always generated in the build dir, which is always on the -I path. */
 #include "config.h"
+#include "plugin_ws_compat.h"
 
 #include <wiretap/wtap.h>
 #include <wsutil/buffer.h>
@@ -33,7 +34,7 @@
  *   WS >= 4.6 — wtap_rec_init(rec, space); packet data lives in rec.data;
  *               wtap_read and wtap_dump have no separate data argument.
  */
-#if !defined(VERSION_MINOR) || VERSION_MINOR < 6
+#if !PLUGIN_WS_AT_LEAST(4, 6)
 #  define WTAP_COMPAT_OLD_API 1
 #endif
 
@@ -420,7 +421,7 @@ sanitizer_result_t *sanitizer_run(const char          *input_path,
     int    err      = 0;
     char  *err_info = NULL;
 
-    wtap *wth = wtap_open_offline(input_path, WTAP_TYPE_AUTO,
+    wtap *wth = plugin_wtap_open_offline(input_path, WTAP_TYPE_AUTO,
                                   &err, &err_info, FALSE);
     if (!wth) {
         res->success       = FALSE;
@@ -439,7 +440,7 @@ sanitizer_result_t *sanitizer_run(const char          *input_path,
 
     bool needs_reload = false;
     wtap_dumper *pdh = wtap_dump_open(output_path, file_type,
-                                      WTAP_UNCOMPRESSED, &params,
+                                      PLUGIN_WTAP_UNCOMPRESSED, &params,
                                       &err, &err_info);
     if (!pdh) {
         res->success       = FALSE;
